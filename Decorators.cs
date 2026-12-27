@@ -48,7 +48,6 @@ namespace Lab6
         protected override string Description => details;
     }
 
-    // Не заменяем объект должности декоратором и не копируем его банковскую стратегию.
     public sealed class Profile : IEmployeeInfo
     {
         public Employee Employee { get; }
@@ -69,7 +68,6 @@ namespace Lab6
         public void SetQualifications(bool english, string certificate, DateTime? date,
                                       bool degree, string field, string topic, int? year)
         {
-            // Собираем новую цепочку до присваивания: при ошибке прежняя останется целой.
             IEmployeeInfo next = Employee;
             if (english) next = new English(next, certificate, date);
             if (degree) next = new Degree(next, field, topic, year);

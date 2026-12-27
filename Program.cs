@@ -99,7 +99,6 @@ namespace Lab6
             };
             list.SelectedIndexChanged += (s, e) => RefreshProfile();
 
-            // Примеры для демонстрации двух банков при первом открытии.
             list.Items.Add(new Profile(new Technician("Ирина Волкова", 60000m, (IBank)banks.Items[0])));
             list.Items.Add(new Profile(new Researcher("Олег Орлов", 100000m, (IBank)banks.Items[1])));
             list.SelectedIndex = 0;
