@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace Lab6
 {
@@ -16,20 +18,36 @@ namespace Lab6
 
     public sealed class English : InfoDecorator
     {
-        private readonly string certificate;
-        private readonly DateTime? date;
+        public English(IEmployeeInfo inner) : base(inner) { }
+        protected override string Description => "Английский: Intermediate";
+    }
 
-        public English(IEmployeeInfo inner, string certificate = null, DateTime? date = null) : base(inner)
+    public sealed class Certificate
+    {
+        public string Name { get; }
+        public DateTime Date { get; }
+
+        public Certificate(string name, DateTime date)
         {
-            this.certificate = certificate?.Trim();
-            this.date = date?.Date;
-            if (date.HasValue == string.IsNullOrEmpty(this.certificate))
-                throw new ArgumentException("Для сертификата нужны и название, и дата.");
-            if (this.date > DateTime.Today) throw new ArgumentException("Дата выдачи ещё не наступила.");
+            if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Введите название сертификата.");
+            if (date.Date > DateTime.Today) throw new ArgumentException("Дата выдачи ещё не наступила.");
+            Name = name.Trim();
+            Date = date.Date;
         }
 
-        protected override string Description => "Английский: Intermediate" +
-            (date.HasValue ? $" · {certificate}, {date:dd.MM.yyyy}" : "");
+        public override string ToString() => $"{Name}, {Date:dd.MM.yyyy}";
+    }
+
+    public sealed class EnglishCertificate : InfoDecorator
+    {
+        private readonly Certificate certificate;
+
+        public EnglishCertificate(IEmployeeInfo inner, Certificate certificate) : base(inner)
+        {
+            this.certificate = certificate ?? throw new ArgumentNullException(nameof(certificate));
+        }
+
+        protected override string Description => "Сертификат: " + certificate;
     }
 
     public sealed class Degree : InfoDecorator
@@ -52,8 +70,7 @@ namespace Lab6
     {
         public Employee Employee { get; }
         public bool HasEnglish { get; private set; }
-        public string Certificate { get; private set; }
-        public DateTime? Date { get; private set; }
+        public IReadOnlyList<Certificate> Certificates { get; private set; } = new List<Certificate>();
         public bool HasDegree { get; private set; }
         public string Field { get; private set; }
         public string Topic { get; private set; }
@@ -65,16 +82,19 @@ namespace Lab6
             info = Employee;
         }
 
-        public void SetQualifications(bool english, string certificate, DateTime? date,
+        public void SetQualifications(bool english, IEnumerable<Certificate> certificates,
                                       bool degree, string field, string topic, int? year)
         {
+            var added = new List<Certificate>();
+            if (english && certificates != null) added = certificates.ToList();
+
             IEmployeeInfo next = Employee;
-            if (english) next = new English(next, certificate, date);
+            if (english) next = new English(next);
+            foreach (var certificate in added) next = new EnglishCertificate(next, certificate);
             if (degree) next = new Degree(next, field, topic, year);
             info = next;
             HasEnglish = english;
-            Certificate = english ? certificate : null;
-            Date = english ? date : null;
+            Certificates = added;
             HasDegree = degree;
             Field = degree ? field : null;
             Topic = degree ? topic : null;

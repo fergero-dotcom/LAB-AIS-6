@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Globalization;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace Lab6
@@ -166,31 +167,44 @@ namespace Lab6
 
     public sealed class QualificationsForm : Screen
     {
-        public QualificationsForm(Profile profile) : base("Характеристики | " + profile.Employee.Name, 520, 475)
+        public QualificationsForm(Profile profile) : base("Характеристики | " + profile.Employee.Name, 520, 630)
         {
             var english = Place(new CheckBox { Text = "Английский • Intermediate", Checked = profile.HasEnglish }, 24, 16, 460);
-            Caption("Сертификат (необязательно)", 24, 58, 286);
+            Caption("Название сертификата", 24, 58, 286);
             Caption("Дата выдачи", 322, 58, 172);
-            var cert = Place(new TextBox { Text = profile.Certificate }, 24, 86, 280);
-            var date = Place(new DateTimePicker { Format = DateTimePickerFormat.Short, ShowCheckBox = true,
-                MaxDate = DateTime.Today, Value = profile.Date ?? DateTime.Today, Checked = profile.Date.HasValue }, 322, 86, 170);
-            var degree = Place(new CheckBox { Text = "Учёная степень", Checked = profile.HasDegree }, 24, 145, 460);
-            Caption("Область наук", 24, 186, 280);
-            Caption("Год защиты", 322, 186, 160);
-            var field = Place(new TextBox { Text = profile.Field }, 24, 214, 280);
-            var year = Place(new TextBox { Text = profile.Year.ToString() }, 322, 214, 170);
-            Caption("Тема диссертации", 24, 257, 460);
-            var topic = Place(new TextBox { Text = profile.Topic }, 24, 285, 468);
-            Caption("Сведения о степени можно заполнить позже.", 24, 329, 460);
+            var cert = Place(new TextBox(), 24, 86, 280);
+            var date = Place(new DateTimePicker { Format = DateTimePickerFormat.Short,
+                MaxDate = DateTime.Today, Value = DateTime.Today }, 322, 86, 170);
+            var certificates = Place(new ListBox { IntegralHeight = false, HorizontalScrollbar = true,
+                BorderStyle = BorderStyle.FixedSingle }, 24, 176, 468, 110);
+            foreach (var item in profile.Certificates) certificates.Items.Add(item);
+            Action addCertificate = () =>
+            {
+                certificates.Items.Add(new Certificate(cert.Text, date.Value));
+                cert.Clear();
+            };
+            var add = ActionButton("Добавить сертификат", 24, 124, 268, addCertificate);
+            var remove = ActionButton("Удалить", 308, 124, 184, () =>
+            {
+                if (certificates.SelectedIndex >= 0) certificates.Items.RemoveAt(certificates.SelectedIndex);
+            });
+            var degree = Place(new CheckBox { Text = "Учёная степень", Checked = profile.HasDegree }, 24, 304, 460);
+            Caption("Область наук", 24, 345, 280);
+            Caption("Год защиты", 322, 345, 160);
+            var field = Place(new TextBox { Text = profile.Field }, 24, 373, 280);
+            var year = Place(new TextBox { Text = profile.Year.ToString() }, 322, 373, 170);
+            Caption("Тема диссертации", 24, 416, 460);
+            var topic = Place(new TextBox { Text = profile.Topic }, 24, 444, 468);
+            Caption("Сведения о степени можно заполнить позже.", 24, 488, 460);
             Action enable = () =>
             {
-                cert.Enabled = date.Enabled = english.Checked;
+                cert.Enabled = date.Enabled = certificates.Enabled = add.Enabled = remove.Enabled = english.Checked;
                 field.Enabled = year.Enabled = topic.Enabled = degree.Checked;
             };
             english.CheckedChanged += (s, e) => enable();
             degree.CheckedChanged += (s, e) => enable();
             enable();
-            AcceptButton = ActionButton("Сохранить", 24, 401, 268, () =>
+            AcceptButton = ActionButton("Сохранить", 24, 556, 268, () =>
             {
                 int? parsed = null;
                 if (degree.Checked && !string.IsNullOrWhiteSpace(year.Text))
@@ -198,11 +212,12 @@ namespace Lab6
                     if (!int.TryParse(year.Text, out int value)) throw new ArgumentException("Год должен быть числом.");
                     parsed = value;
                 }
-                profile.SetQualifications(english.Checked, cert.Text, date.Checked ? date.Value : (DateTime?)null,
+                if (english.Checked && !string.IsNullOrWhiteSpace(cert.Text)) addCertificate();
+                profile.SetQualifications(english.Checked, certificates.Items.Cast<Certificate>(),
                     degree.Checked, field.Text, topic.Text, parsed);
                 DialogResult = DialogResult.OK;
             });
-            CancelButton = ActionButton("Отмена", 308, 401, 184, () => DialogResult = DialogResult.Cancel);
+            CancelButton = ActionButton("Отмена", 308, 556, 184, () => DialogResult = DialogResult.Cancel);
         }
     }
 }
